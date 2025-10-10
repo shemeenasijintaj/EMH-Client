@@ -16,25 +16,24 @@ export default function UpdateProduct() {
     name: "",
     description: "",
     price: "",
-    image: "",
+    images: [], // Changed to array
     category: "",
   });
-  const [newImageFile, setNewImageFile] = useState(null); 
+  const [newImageFiles, setNewImageFiles] = useState([]); // For multiple files
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
- const CLOUD_NAME = "dmmlb6obc";          // ✅ replace with your Cloudinary cloud name
+  const CLOUD_NAME = "dmmlb6obc";          // ✅ replace with your Cloudinary cloud name
   const UPLOAD_PRESET = "EcoMarketHub";  // ✅ replace with your unsigned preset
 
   
-
   useEffect(() => {
     if (product) {
       setFormData({
         name: product.name || "",
         description: product.description || "",
         price: product.price || "",
-        image: product.image || "",
+        images: product.images || [], // Make sure product.images is an array
         category: product.category || "",
       });
     }
@@ -46,7 +45,7 @@ export default function UpdateProduct() {
   };
 
   const handleFileChange = (e) => {
-    setNewImageFile(e.target.files[0] || null);
+    setNewImageFiles(Array.from(e.target.files)); // Multiple files
   };
 
   const handleSubmit = async (e) => {
@@ -61,27 +60,34 @@ export default function UpdateProduct() {
     setMessage("");
 
     try {
-      let imageUrl = formData.image;
+      let imageUrls = [...formData.images]; // Keep existing images
 
-   
-      if (newImageFile) {
-        const data = new FormData();
-        data.append("file", newImageFile);
-        data.append("upload_preset", UPLOAD_PRESET);
+      if (newImageFiles.length > 0) {
+        // Upload multiple files to Cloudinary
+        const uploadPromises = newImageFiles.map((file) => {
+          const data = new FormData();
+          data.append("file", file);
+          data.append("upload_preset", UPLOAD_PRESET);
+          return axios.post(
+            `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+            data
+          );
+        });
 
-        const uploadRes = await axios.post(
-          `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-          data
-        );
-        imageUrl = uploadRes.data.secure_url;
+        const uploadResults = await Promise.all(uploadPromises);
+        const newUrls = uploadResults.map((res) => res.data.secure_url);
+
+        imageUrls = [...imageUrls, ...newUrls]; // Append new images to existing
       }
 
-      // ✅ Update product with new or existing image URL
-      await axios.put(`https://emh-server.onrender.com/api/products/update/${id}`, {
-        ...formData,
-        image: imageUrl,
-        usermail: user.email,
-      });
+      await axios.put(
+        `https://emh-server.onrender.com/api/products/update/${id}`,
+        {
+          ...formData,
+          images: imageUrls, // Send array of image URLs
+          usermail: user.email,
+        }
+      );
 
       setMessage("✅ Product updated successfully!");
       nav("/");
@@ -157,7 +163,7 @@ export default function UpdateProduct() {
           {/* Price */}
           <div>
             <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
-              Price (₹)
+              Price ($)
             </label>
             <input
               type="number"
@@ -169,6 +175,35 @@ export default function UpdateProduct() {
               required
             />
           </div>
+
+          {/* Multiple Image Upload */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+              Product Images
+            </label>
+            <p className="text-xs text-gray-500 mb-1">
+              Current images will remain if you don’t choose new files.
+            </p>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleFileChange}
+              className="w-full border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800 p-3 text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-indigo-400 transition file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+            />
+            <div className="mt-3 flex flex-wrap gap-3">
+              {formData.images.map((img, idx) => (
+                <img
+                  key={idx}
+                  src={img}
+                  alt={`Product ${idx}`}
+                  className="h-32 w-auto rounded-lg shadow"
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Category */}
           <div>
             <label className="block text-gray-700 font-semibold mb-2">
               Category
@@ -186,29 +221,6 @@ export default function UpdateProduct() {
               <option value="sports">Sports</option>
               <option value="electronics">Electronics</option>
             </select>
-          </div>
-
-          {/* ✅ Cloudinary Image Upload */}
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
-              Product Image
-            </label>
-            <p className="text-xs text-gray-500 mb-1">
-              Current image will remain if you don’t choose a new file.
-            </p>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="w-full border border-gray-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800 p-3 text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-indigo-400 transition file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
-            />
-            {formData.image && !newImageFile && (
-              <img
-                src={formData.image}
-                alt="Current"
-                className="mt-3 h-32 w-auto rounded-lg shadow"
-              />
-            )}
           </div>
 
           {/* Buttons */}
