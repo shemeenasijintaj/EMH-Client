@@ -115,7 +115,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="bg-gray-900 text-gray-300 py-8 text-center mt-auto">
         <p className="text-sm">
-          © {new Date().getFullYear()} EcoMart • Sustainable shopping for all
+          © {new Date().getFullYear()} EcoMarketHub • Sustainable shopping for all
         </p>
       </footer>
     </div>
